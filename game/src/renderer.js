@@ -25,12 +25,20 @@ function skyDome() {
 }
 
 export class Renderer {
-  constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {{renderer?:THREE.WebGLRenderer, camera?:THREE.PerspectiveCamera}} [shared]
+   *   Pass an existing renderer and camera to draw this scene alongside another
+   *   one (the comparison page puts two scenes through a single context).
+   */
+  constructor(canvas, shared = {}) {
+    this.ownsContext = !shared.renderer;
+    this.renderer = shared.renderer ||
+      new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    if (this.ownsContext) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xc0d0dd, 120, 520);
-    this.camera = new THREE.PerspectiveCamera(78, 1, 0.06, 2000);
+    this.camera = shared.camera || new THREE.PerspectiveCamera(78, 1, 0.06, 2000);
     this.scene.add(skyDome());
 
     const sun = new THREE.DirectionalLight(0xfff4e2, 1.9);
@@ -52,6 +60,7 @@ export class Renderer {
   }
 
   resize() {
+    if (!this.ownsContext) return;      // whoever owns the context sizes it
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;

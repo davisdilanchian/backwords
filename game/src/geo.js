@@ -117,3 +117,57 @@ export function radiusForZoom(zoom, lat = 0) {
   const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
   return Math.max(96, Math.min(320, Math.round((metersPerPixel * 320) / 16) * 16));
 }
+
+// --- Earth-centred coordinates -------------------------------------------
+//
+// Photorealistic 3D Tiles (and every other 3D Tiles set) are positioned in
+// ECEF: metres from the centre of the Earth, Z through the pole. To put them
+// in the same room as the voxel world they have to be moved into the game's
+// local frame — +X east, +Y up, +Z south, origin at the map centre.
+
+const WGS84_A = 6378137.0;                 // semi-major axis, metres
+const WGS84_F = 1 / 298.257223563;         // flattening
+const WGS84_E2 = WGS84_F * (2 - WGS84_F);  // first eccentricity squared
+const DEG = Math.PI / 180;
+
+/** Geodetic latitude/longitude/height -> ECEF metres. */
+export function geodeticToEcef(lat, lon, height = 0) {
+  const p = lat * DEG, l = lon * DEG;
+  const sp = Math.sin(p), cp = Math.cos(p);
+  const n = WGS84_A / Math.sqrt(1 - WGS84_E2 * sp * sp);
+  return [
+    (n + height) * cp * Math.cos(l),
+    (n + height) * cp * Math.sin(l),
+    (n * (1 - WGS84_E2) + height) * sp,
+  ];
+}
+
+/**
+ * Row-major 4x4 that maps ECEF into the game frame at (lat, lon, height):
+ * east -> +X, up -> +Y, south -> +Z, with that point at the origin.
+ * Feed it to `Matrix4.set(...)`, which also takes rows.
+ */
+export function ecefToLocalMatrix(lat, lon, height = 0) {
+  const p = lat * DEG, l = lon * DEG;
+  const sp = Math.sin(p), cp = Math.cos(p), sl = Math.sin(l), cl = Math.cos(l);
+  const east = [-sl, cl, 0];
+  const north = [-sp * cl, -sp * sl, cp];
+  const up = [cp * cl, cp * sl, sp];
+  const o = geodeticToEcef(lat, lon, height);
+  const dot = (v) => v[0] * o[0] + v[1] * o[1] + v[2] * o[2];
+  return [
+    east[0], east[1], east[2], -dot(east),
+    up[0], up[1], up[2], -dot(up),
+    -north[0], -north[1], -north[2], dot(north),
+    0, 0, 0, 1,
+  ];
+}
+
+/** Apply a row-major matrix from `ecefToLocalMatrix` to an ECEF point. */
+export function applyMatrix(m, p) {
+  return [
+    m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
+    m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
+    m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
+  ];
+}

@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs",
-    "serve": "node test/serve.mjs 8080"
+    "serve": "node test/serve.mjs 8080",
+    "test:compare": "node test/compare.mjs",
+    "test:all": "npm test && npm run test:browser && npm run test:compare"
   },
   "devDependencies": {
     "playwright": "^1.48.0"

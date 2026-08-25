@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photoreal vs voxel — the same place, the same camera</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e1218'/%3E%3Crect x='2' y='8' width='13' height='18' fill='%2378a5c9'/%3E%3Crect x='17' y='8' width='13' height='18' fill='%23ffb347'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/three-addons/"
+  }
+}
+</script>
+</head>
+<body class="compare">
+<canvas id="view"></canvas>
+
+<div id="divider"><span></span></div>
+
+<div class="pane-label left" id="label-left">
+  <b>Google Photorealistic 3D Tiles</b>
+  <div class="sub">photogrammetry mesh · display only</div>
+  <div class="credit" id="credit-left"></div>
+</div>
+<div class="pane-label right" id="label-right">
+  <b>OpenStreetMap → voxels</b>
+  <div class="sub" id="count-right">the destructible build</div>
+  <div class="credit">Map data © OpenStreetMap contributors (ODbL)</div>
+</div>
+
+<div class="pane-message left hidden" id="msg-left"></div>
+<div class="pane-message right hidden" id="msg-right"></div>
+
+<header id="bar">
+  <div class="row">
+    <input id="place-input" type="text" spellcheck="false"
+           placeholder="Google/Apple Maps link, or 40.7061, -74.0087">
+    <input id="api-key" type="password" spellcheck="false" placeholder="Google Maps API key (Map Tiles API)">
+    <button id="go" class="primary">Compare</button>
+  </div>
+  <div class="row small">
+    <label>Size <input id="radius" type="range" min="96" max="320" step="16" value="160"><output id="radius-label">160 m</output></label>
+    <button id="air-view">Flyover (F)</button>
+    <button id="ground-view">Street level (G)</button>
+    <button id="demo">Offline demo</button>
+    <span class="hint">drag to look · WASD/QE to fly · wheel = speed <b id="speed">40 m/s</b> · altitude <b id="altitude">0 m</b></span>
+    <a href="index.html">← back to the game</a>
+  </div>
+  <p id="status"></p>
+</header>
+</body>
+<script type="module" src="src/compare.js"></script>
+</html>

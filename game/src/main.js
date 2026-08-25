@@ -11,11 +11,10 @@ import { BotManager } from './enemies.js';
 import { buildWorld, GROUND, findSpawns } from './voxelize.js';
 import { generateCity } from './citygen.js';
 import { parsePlace, radiusForZoom, Projection } from './geo.js';
-import { fetchOverpass, parseOverpass, ATTRIBUTION } from './overpass.js';
+import { parseOverpass, ATTRIBUTION } from './overpass.js';
+import { loadPlace } from './mapsource.js';
 
 const el = (id) => document.getElementById(id);
-const CACHE_PREFIX = 'terrainfps:osm:';
-
 const game = {
   state: 'menu',
   world: null, player: null, arsenal: null, bots: null, fx: null,
@@ -52,41 +51,8 @@ function showScreen(name) {
   el('hud').classList.toggle('hidden', name !== null && name !== 'pause' && name !== 'dead');
 }
 
-function cacheKey(lat, lon, radius) {
-  return `${CACHE_PREFIX}${lat.toFixed(5)},${lon.toFixed(5)},${radius}`;
-}
-
-function readCache(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
-function writeCache(key, json) {
-  try {
-    const raw = JSON.stringify(json);
-    if (raw.length < 4_000_000) localStorage.setItem(key, raw);
-  } catch { /* quota, private mode: not worth caring about */ }
-}
-
 async function loadFromPlace(place, radius) {
-  const projection = new Projection(place.lat, place.lon, radius);
-  const key = cacheKey(place.lat, place.lon, radius);
-  let json = readCache(key);
-  if (json) {
-    setProgress(0.12, 'Using the copy already on this machine');
-  } else {
-    json = await fetchOverpass(projection.bbox(), {
-      onStatus: (m) => setProgress(0.08, m),
-    });
-    writeCache(key, json);
-  }
-  const features = parseOverpass(json, projection);
-  if (!features.counts.buildings && !features.counts.lines) {
-    throw new Error('That square kilometre is empty in OpenStreetMap — nothing to build. Try somewhere more built up.');
-  }
-  return { features, projection, attribution: ATTRIBUTION };
+  return loadPlace(place, radius, { onStatus: (m) => setProgress(0.1, m) });
 }
 
 async function startGame({ features, radius, label, attribution }) {

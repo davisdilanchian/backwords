@@ -16,6 +16,21 @@ charges and a mining tool.
 There is no build step and no runtime download — three.js is vendored in
 `vendor/`. Served straight from GitHub Pages it works as-is at `/game/`.
 
+## Google's photorealistic 3D, and Apple's
+
+`compare.html` puts Google's Photorealistic 3D Tiles and the destructible voxel
+build of the same place side by side, through one camera, with a divider you
+drag to wipe between them. Bring your own Google Maps API key (Map Tiles API
+enabled); it is kept in your browser and never committed.
+
+The short version of the investigation is in **[PHOTOREAL.md](PHOTOREAL.md)**:
+Apple's 3D cities cannot be obtained at all — they render only inside Apple's
+own MapKit view — while Google will sell you the mesh but forbids deriving
+geometry from it, which is precisely what voxelising for destruction is. So
+Google's mesh can be the scenery and not the level. The two coordinate frames
+line up to the centimetre either way (`ecefToLocalMatrix`), which is what makes
+a photoreal backdrop around a destructible arena possible.
+
 ## About the map data
 
 **Geometry is OpenStreetMap, under the ODbL** — the attribution is on screen the
@@ -44,7 +59,11 @@ a procedurally generated city to play instead.
 
 ## How it works
 
-    geo.js        map links and lat/lon -> a local metric frame (+X east, +Z south)
+    geo.js        map links and lat/lon -> a local metric frame (+X east, +Z south),
+                  and ECEF -> that frame, for georeferenced 3D Tiles
+    photoreal.js  Google Photorealistic 3D Tiles, anchored in the local frame
+    compare.js    the side-by-side viewer
+    mapsource.js  the OSM fetch and the cache both pages share
     overpass.js   Overpass query, mirror fallback, tags -> areas / lines / points
     citygen.js    a seeded procedural city in the same shape, for offline and tests
     voxelize.js   scanline-rasterises all of that into the grid
@@ -83,8 +102,9 @@ does, which means they fall into your craters and have to climb your rubble.
 
 ## Tests
 
-    npm test               # 71 unit tests, no dependencies
-    npm run test:browser   # end-to-end in headless Chromium (needs playwright)
+    npm test               # 75 unit tests, no dependencies
+    npm run test:browser   # the game, end-to-end in headless Chromium
+    npm run test:compare   # the comparison page, against a mock tile server
 
 The unit suite covers URL parsing and projection, voxel storage and raycasting,
 carve behaviour per material, greedy meshing (winding, seams, AO, water),
@@ -95,8 +115,13 @@ The browser test builds a level, checks it renders, walks the player with real
 key handling, fires rockets, and confirms the damage reached both the voxel data
 and the meshes. It writes screenshots to `.artifacts/`.
 
-The live Overpass path is exercised against fixtures and an injected `fetch`
-(including mirror fallback), not against the real API.
+The comparison page is tested against a mock `tile.googleapis.com`: API key →
+session token → tileset traversal → glTF decode → placement, with the loaded
+mesh asserted to arrive at the exact spot the voxel frame predicts.
+
+The live Overpass and Google endpoints are exercised against fixtures and mocks,
+not against the real services — one because it is a shared free service, the
+other because it is billable.
 
 ## Known limitations
 

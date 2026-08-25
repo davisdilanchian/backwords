@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePlace, radiusForZoom, Projection, metersPerDegree } from '../src/geo.js';
+import { parsePlace, radiusForZoom, Projection, metersPerDegree,
+  geodeticToEcef, ecefToLocalMatrix, applyMatrix } from '../src/geo.js';
 
 test('reads a coordinate out of a Google Maps viewport link', () => {
   const p = parsePlace('https://www.google.com/maps/@37.8199,-122.4783,17z');
@@ -80,4 +81,60 @@ test('radius follows zoom, within playable limits', () => {
     const r = radiusForZoom(z, 40);
     assert.ok(r >= 96 && r <= 320, `zoom ${z} gave ${r}`);
   }
+});
+
+test('geodetic to ECEF matches the textbook fixed points', () => {
+  const [x, y, z] = geodeticToEcef(0, 0, 0);
+  assert.ok(Math.abs(x - 6378137) < 0.5 && Math.abs(y) < 1e-6 && Math.abs(z) < 1e-6);
+  const pole = geodeticToEcef(90, 0, 0);
+  assert.ok(Math.abs(pole[2] - 6356752.314) < 1, `polar radius ${pole[2]}`);
+  const east = geodeticToEcef(0, 90, 0);
+  assert.ok(Math.abs(east[1] - 6378137) < 0.5 && Math.abs(east[0]) < 1e-6);
+});
+
+test('the ECEF-to-local matrix lands the anchor on the origin, with east/up/south axes', () => {
+  const [lat, lon] = [37.8199, -122.4783];
+  const m = ecefToLocalMatrix(lat, lon, 0);
+  const at = (dLat, dLon, h) => applyMatrix(m, geodeticToEcef(lat + dLat, lon + dLon, h));
+
+  const origin = at(0, 0, 0);
+  assert.ok(Math.hypot(...origin) < 1e-6, `origin at ${origin}`);
+
+  const mpd = metersPerDegree(lat);
+  const north = at(100 / mpd.lat, 0, 0);
+  assert.ok(Math.abs(north[0]) < 0.2 && Math.abs(north[2] + 100) < 0.5, `100 m north -> ${north}`);
+  assert.ok(Math.abs(north[1]) < 0.01, `the tangent plane stays level: y=${north[1]}`);
+
+  const east = at(0, 100 / mpd.lon, 0);
+  assert.ok(Math.abs(east[0] - 100) < 0.5 && Math.abs(east[2]) < 0.2, `100 m east -> ${east}`);
+
+  const up = at(0, 0, 250);
+  assert.ok(Math.abs(up[1] - 250) < 0.01 && Math.hypot(up[0], up[2]) < 0.01, `250 m up -> ${up}`);
+});
+
+test('the ECEF frame and the flat projection agree across a map', () => {
+  const [lat, lon] = [51.5074, -0.1278];
+  const radius = 160;
+  const projection = new Projection(lat, lon, radius);
+  const m = ecefToLocalMatrix(lat, lon, 0);
+  const mpd = metersPerDegree(lat);
+  let worst = 0;
+  for (const [dx, dz] of [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150], [150, 150], [-150, -150]]) {
+    const pLat = lat - dz / mpd.lat, pLon = lon + dx / mpd.lon;
+    const [gx, gz] = projection.project(pLat, pLon);
+    const local = applyMatrix(m, geodeticToEcef(pLat, pLon, 0));
+    worst = Math.max(worst, Math.hypot(local[0] - gx, local[2] - gz));
+  }
+  // Sub-centimetre over a 300 m map: the two frames are interchangeable there.
+  assert.ok(worst < 0.05, `worst disagreement ${worst.toFixed(4)} m`);
+});
+
+test('rotating the frame does not skew it: the axes stay orthonormal', () => {
+  const m = ecefToLocalMatrix(-33.8688, 151.2093, 0);
+  const rows = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
+  for (const r of rows) assert.ok(Math.abs(Math.hypot(...r) - 1) < 1e-12);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  assert.ok(Math.abs(dot(rows[0], rows[1])) < 1e-12);
+  assert.ok(Math.abs(dot(rows[1], rows[2])) < 1e-12);
+  assert.ok(Math.abs(dot(rows[0], rows[2])) < 1e-12);
 });
