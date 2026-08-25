@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrain FPS — shoot a real map to pieces</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e1218'/%3E%3Cpath d='M4 22h8v6H4zM14 14h6v14h-6zM22 18h6v10h-6z' fill='%23ffb347'/%3E%3Ccircle cx='16' cy='8' r='3' fill='%23e2603f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="hitmarker"></div>
+  <div id="vignette"></div>
+  <div id="bottom-left">
+    <div class="bar"><div id="health-bar"></div></div>
+    <div class="row"><span id="health">100</span><span class="unit">hp</span></div>
+  </div>
+  <div id="bottom-right">
+    <div id="ammo">30 / 240</div>
+    <div id="weapon-name">Rifle</div>
+  </div>
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="176" height="176"></canvas>
+    <div id="place-label"></div>
+  </div>
+  <div id="log"></div>
+  <div id="stats"></div>
+  <div id="attribution"></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1>Terrain FPS</h1>
+    <p class="lede">
+      Pick a place on Google Maps or Apple Maps, paste the link, and drop into it.
+      The streets, the parks, the water and every building come out of OpenStreetMap
+      as a solid grid of one-metre voxels — and all of it can be shot to pieces.
+    </p>
+
+    <label class="field">
+      <span>Map link, or a lat/long</span>
+      <input id="place-input" type="text" spellcheck="false"
+             placeholder="https://www.google.com/maps/@40.7061,-74.0087,17z  ·  or  40.7061, -74.0087">
+    </label>
+
+    <label class="field row">
+      <span>Map size</span>
+      <input id="radius" type="range" min="96" max="320" step="16" value="160">
+      <output id="radius-label">160 m</output>
+    </label>
+
+    <label class="field row">
+      <span>Mouse sensitivity</span>
+      <input id="sensitivity" type="range" min="0.3" max="4" step="0.1" value="1.4">
+    </label>
+
+    <div class="actions">
+      <button id="drop-in" class="primary">Drop in</button>
+      <button id="sample">Generated city instead</button>
+    </div>
+    <p id="status"></p>
+
+    <details>
+      <summary>Controls, and how to get a link</summary>
+      <div class="two">
+        <div>
+          <h3>Controls</h3>
+          <ul>
+            <li><b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> jump · <b>Ctrl/C</b> crouch</li>
+            <li><b>Mouse</b> look · <b>Left</b> fire · <b>Right</b> zoom · <b>R</b> reload</li>
+            <li><b>1–5 / wheel / Q</b> weapons · <b>M</b> bigger map · <b>Esc</b> pause</li>
+          </ul>
+          <h3>Weapons</h3>
+          <ul>
+            <li><b>Rifle</b> — chips plaster and glass, barely scratches brick</li>
+            <li><b>Breacher</b> — a shotgun that opens doorways</li>
+            <li><b>Launcher</b> — takes a room off the corner of a building</li>
+            <li><b>Charges</b> — bounce them round a corner</li>
+            <li><b>Breaker</b> — no ammo, digs anywhere, slowly</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Getting a link</h3>
+          <ul>
+            <li><b>Google Maps:</b> navigate to the spot, then copy the URL from the
+              address bar (the part that reads <code>@lat,lon,17z</code>). Short
+              <code>maps.app.goo.gl</code> links can't be expanded in a browser —
+              open one first and copy the full URL.</li>
+            <li><b>Apple Maps:</b> drop a pin, <b>Copy Link</b>; the link carries
+              <code>?ll=lat,lon</code>.</li>
+            <li>Or right-click anywhere in Google Maps and copy the coordinates it offers.</li>
+            <li>Or drag an Overpass API <code>.json</code> export onto this page to play offline.</li>
+          </ul>
+          <h3>Where the map comes from</h3>
+          <p class="fine">
+            Geometry is OpenStreetMap, under the ODbL. Google's and Apple's map
+            tiles and 3D meshes are licensed for display inside their own
+            viewers, so they are not used here — the link you paste is only a
+            place picker.
+          </p>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div id="loading" class="screen hidden">
+  <div class="panel narrow">
+    <h2>Building the level</h2>
+    <div class="progress"><div id="progress-bar"></div></div>
+    <p id="progress-label">…</p>
+    <p class="fine">Big maps take a moment: every building is extruded into voxels, then meshed.</p>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel narrow">
+    <h2>Paused</h2>
+    <div class="actions">
+      <button id="resume" class="primary">Resume</button>
+      <button id="quit">New map</button>
+    </div>
+  </div>
+</div>
+
+<div id="dead" class="screen hidden">
+  <div class="panel narrow">
+    <h2>You died</h2>
+    <p id="death-cause"></p>
+    <div class="actions"><button id="respawn" class="primary">Respawn</button></div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "terrain-fps",
+  "private": true,
+  "type": "module",
+  "description": "Destructible-voxel FPS built from OpenStreetMap geometry",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs",
+    "serve": "node test/serve.mjs 8080"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  }
+}

@@ -2,3 +2,7 @@
 # never let a key near the repo
 *.env
 secret/
+
+# game build/test leftovers
+node_modules/
+.artifacts/
